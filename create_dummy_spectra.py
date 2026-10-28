@@ -41,6 +41,7 @@ NM_TO_EV = 1239.841984
 MIN_ENERGY_EV, MAX_ENERGY_EV = 1.75, 3.15
 KT = 8.617333262e-5 * 300  # eV
 BANDGAP = 10.2465 - 8.0243  # eV; must match compute_tdms.py and match.py
+VBM = 8.0243
 
 
 def load_energy_grid(path):
@@ -105,10 +106,10 @@ def load_formation_energies(path, fermi_level):
                 if charge_match is None:
                     raise ValueError("invalid charge state")
                 charge = int(charge_match.group(2))
-                if charge_match.group(1) == "p":
+                if charge_match.group(1) == "n":
                     charge = -charge
                 energies[(row[key_field].strip(), state)] = (
-                    float(row[energy_field]) + charge * fermi_level
+                    float(row[energy_field]) + charge * (VBM + fermi_level)
                 )
             except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"Invalid formation energy row in {path}: {row}") from exc

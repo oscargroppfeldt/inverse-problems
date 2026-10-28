@@ -23,7 +23,7 @@ from scipy.optimize import minimize, nnls
 from scipy.stats import norm
 
 from create_abs import KINDS, L_Onsager, broaden, load_sticks
-from compute_tdms import BANDGAP
+from compute_tdms import BANDGAP, HOST_VBM, HOST_CBM
 
 DEPTH = 500e-6 * 1e2              # 500 um in cm
 NM_TO_EV = 1239.841984
@@ -97,9 +97,11 @@ def load_formation_energies(path=FORMATION_ENERGY_CSV):
         for row in rows:
             try:
                 charge = int(re.match(r"c((?:[pn])?)(\d+)", row[state_field].strip()).group(2))
-                charge = -charge if row[state_field].strip().startswith("cp") else charge
+                charge = -charge if row[state_field].strip().startswith("cn") else charge
                 # assume fermi level is in middle of bandgap
-                energies[(row[key_field].strip(), row[state_field].strip())] = float(row[energy_field]) + charge * BANDGAP / 2
+                energies[(row[key_field].strip(), row[state_field].strip())] = (
+                    float(row[energy_field]) + charge * (HOST_VBM + BANDGAP / 2)
+                )
             except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"Invalid formation energy row in {path}: {row}") from exc
     return energies
