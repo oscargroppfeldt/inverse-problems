@@ -16,7 +16,6 @@ import time
 import warnings
 from dataclasses import fields
 
-import devADAQ
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -24,6 +23,7 @@ from scipy.optimize import minimize, nnls
 from scipy.stats import norm
 
 from create_abs import KINDS, L_Onsager, broaden, load_sticks
+from compute_tdms import BANDGAP
 
 DEPTH = 500e-6 * 1e2              # 500 um in cm
 NM_TO_EV = 1239.841984
@@ -32,9 +32,10 @@ MAX_ENERGY_EV = 3.15              # below the 4H-SiC gap (~3.26 eV) to exclude b
 CONCENTRATION_THRESHOLD = 1e10    # cm^-3
 KT = 8.617333262e-5 * 300         # eV
 
-EXP_CSV = "N_abs.csv"
+EXP_CSV = "dummy_spectra.csv"
 TDM_CSV = "all_tdms_no_ipr.csv"
 PRIOR_JSON = "prior.json"
+FORMATION_ENERGY_CSV = "formation_energy_consts.csv"
 LOCAL_FIELD = L_Onsager           # must match fit_prior.py
 POLARIZATION = "par_c"           # must match fit_prior.py
 
@@ -76,6 +77,32 @@ def load_prior(path=PRIOR_JSON):
     if tuple(p["kinds"]) != KINDS:
         raise ValueError("Kind ordering in prior.json does not match create_abs.KINDS")
     return np.array(p["mu_by_kind"]), p["s"], p["sigma_w"], p.get("hse_offsets", {})
+
+
+def load_formation_energies(path=FORMATION_ENERGY_CSV):
+    """Read formation energies keyed by defect key and charge state."""
+    with open(path, newline="") as f:
+        rows = csv.DictReader(f)
+        if not rows.fieldnames:
+            raise ValueError(f"{path} must have a header")
+        fields_lower = {name.lower(): name for name in rows.fieldnames}
+        energy_field = next((fields_lower[name] for name in
+                             ("formation_energy", "formation energy", "energy", "formation_energy_const")
+                             if name in fields_lower), None)
+        key_field = fields_lower.get("key")
+        state_field = fields_lower.get("state")
+        if energy_field is None or key_field is None or state_field is None:
+            raise ValueError(f"{path} must contain key, state, and formation_energy columns")
+        energies = {}
+        for row in rows:
+            try:
+                charge = int(re.match(r"c((?:[pn])?)(\d+)", row[state_field].strip()).group(2))
+                charge = -charge if row[state_field].strip().startswith("cp") else charge
+                # assume fermi level is in middle of bandgap
+                energies[(row[key_field].strip(), row[state_field].strip())] = float(row[energy_field]) + charge * BANDGAP / 2
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"Invalid formation energy row in {path}: {row}") from exc
+    return energies
 
 
 def estimate_noise(y):
@@ -204,7 +231,7 @@ def free_carriers(groups, c):
     return max(net_defect_charge, 0.0), max(-net_defect_charge, 0.0)
 
 
-def report(model, groups, c, delta, free, s, y, w, out_csv):
+def report(model, groups, c, delta, free, s, y, w, formation_energies, out_csv):
     r = model.matrix(delta) @ c - y
     chi2 = (w * r) @ (w * r)
     penalty = np.sum(delta[free]**2) / s**2
@@ -223,14 +250,15 @@ def report(model, groups, c, delta, free, s, y, w, out_csv):
     print(f"{'defect':30s} {'key_state':>18s} {'c (cm^-3)':>12s} {'delta (eV)':>10s}  flags")
     with open(out_csv, "w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["key", "state", "name", "concentration", "delta", "hse_fixed", "at_bound"])
+        writer.writerow(["key", "state", "name", "formation_energy", "concentration", "delta", "hse_fixed", "at_bound"])
         for d in selected:
             key, state = groups[d]
             at_bound = free[d] and abs(abs(delta[d]) - 3 * s) < 1e-6
             flags = ("HSE-fixed " if not free[d] else "") + ("AT-BOUND" if at_bound else "")
             name = name_defect(key) + '_' + state
+            formation_energy = formation_energies.get((key, state), np.nan)
             print(f"{name:30s} {key + '_' + state:>18s} {c[d]:12.4e} {delta[d]:+10.4f}  {flags}")
-            writer.writerow([key, state, name, c[d], delta[d], not free[d], at_bound])
+            writer.writerow([key, state, name, formation_energy, c[d], delta[d], not free[d], at_bound])
     return selected
 
 
@@ -295,6 +323,7 @@ def main():
     E, y = load_experiment(de=args.de or None)
     sticks = load_sticks(TDM_CSV, local_field=LOCAL_FIELD, polarization=POLARIZATION)
     groups = list(sticks)
+    formation_energies = load_formation_energies()
     mu, s, sigma_w, hse_offsets = load_prior()
     s = args.s if args.s is not None else s
     if s <= 0:
@@ -344,7 +373,8 @@ def main():
     print("Share of contribution with delta exactly 0 and not refined:",
         contrib[[d for d in range(len(c)) if delta[d] == 0 and d not in refined]].sum() / contrib.sum())
 
-    selected = report(model, groups, c, delta, free, s, y, w, out_csv=f"fit_results_s{s:.3f}.csv")
+    selected = report(model, groups, c, delta, free, s, y, w, formation_energies,
+                      out_csv=f"fit_results_s{s:.3f}.csv")
     if not args.no_plot:
         plot(model, groups, c, delta, free, s, y, selected)
 
