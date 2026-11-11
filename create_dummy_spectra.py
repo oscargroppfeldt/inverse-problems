@@ -9,11 +9,11 @@ transition in the 1.75--3.15 eV fitting window. Optionally, a formation-energy
 cutoff (using match.py's convention) further filters those defects; the cutoff
 can be evaluated over a Fermi-level interval. Concentrations are log-uniform
 between --concentration-min and --concentration-max (cm^-3). Line centres use
-the prior's corrections and HSE offsets; other residual shifts are zero.
+the raw transition energies.
 
 Outputs, named from --output (default dummy_spectra.csv):
   dummy_spectra.csv: absorption (%) and wavelength (nm), as read by match.py.
-  dummy_spectra_components.csv: selected keys, states, concentrations and shifts.
+  dummy_spectra_components.csv: selected keys, states and concentrations.
   dummy_spectra_truth.csv: energy, clean alpha and raw noisy alpha (cm^-1).
   dummy_spectra.png: clean and noisy absorption coefficients versus energy.
 
@@ -27,7 +27,6 @@ absorption. Only the experimental-format CSV is clipped to 0 <= absorption <
 
 import argparse
 import csv
-import json
 import re
 from pathlib import Path
 
@@ -57,23 +56,6 @@ def load_energy_grid(path):
     if not len(E):
         raise ValueError(f"No wavelengths between {MIN_ENERGY_EV} and {MAX_ENERGY_EV} eV")
     return E
-
-
-def load_prior(path):
-    with open(path) as f:
-        prior = json.load(f)
-    if tuple(prior["kinds"]) != KINDS:
-        raise ValueError("Prior kind ordering does not match create_abs.KINDS")
-    mu = np.asarray(prior["mu_by_kind"], dtype=float)
-    sigma_w = float(prior["sigma_w"])
-    offsets = {label: float(delta) for label, delta in prior.get("hse_offsets", {}).items()}
-    if mu.shape != (len(KINDS),) or not np.all(np.isfinite(mu)):
-        raise ValueError("Prior mu_by_kind must contain one finite shift per kind")
-    if not np.isfinite(sigma_w) or sigma_w < 0:
-        raise ValueError("Prior sigma_w must be finite and nonnegative")
-    if not all(np.isfinite(delta) for delta in offsets.values()):
-        raise ValueError("Prior HSE offsets must be finite")
-    return mu, float(np.hypot(KT, sigma_w)), offsets
 
 
 def load_formation_energies(path, fermi_level):
@@ -116,7 +98,7 @@ def load_formation_energies(path, fermi_level):
     return energies
 
 
-def generate_spectrum(E, sticks, mu, width, offsets, n_defects=5,
+def generate_spectrum(E, sticks, width, n_defects=5,
                       concentration_min=1e15, concentration_max=1e17,
                       sigma=0.1, seed=None, formation_energies=None,
                       formation_energy_max=None):
@@ -139,8 +121,7 @@ def generate_spectrum(E, sticks, mu, width, offsets, n_defects=5,
     candidates = []
     for group in sorted(sticks):
         st = sticks[group]
-        delta = offsets.get("_".join(group), 0.0)
-        centers = st.E + mu[st.kind] + delta
+        centers = st.E
         if np.any((st.S > 0) & (centers >= E.min()) & (centers <= E.max())):
             candidates.append(group)
     if formation_energies is not None:
@@ -162,10 +143,10 @@ def generate_spectrum(E, sticks, mu, width, offsets, n_defects=5,
     components = []
     for index, concentration in zip(chosen, concentrations):
         key, state = candidates[index]
-        delta = offsets.get(f"{key}_{state}", 0.0)
-        clean += concentration * broaden(E, sticks[(key, state)], mu, delta, width)
+        clean += concentration * broaden(E, sticks[(key, state)],
+                                         np.zeros(len(KINDS)), 0.0, width)
         components.append({"key": key, "state": state,
-                           "concentration": float(concentration), "delta": delta})
+                           "concentration": float(concentration)})
     noisy = clean + np.random.default_rng(noise_seed).normal(0.0, sigma, len(E))
     if not np.all(np.isfinite(noisy)):
         raise ValueError("Generated absorption is not finite; reduce concentrations or sigma")
@@ -188,7 +169,7 @@ def save_spectrum(output, E, clean, noisy, components):
     np.savetxt(truth_path, np.column_stack((E, clean, noisy)), delimiter=",",
                header="energy (eV),alpha_clean (cm^-1),alpha_noisy (cm^-1)", comments="")
     with open(components_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=["key", "state", "concentration", "delta"])
+        writer = csv.DictWriter(f, fieldnames=["key", "state", "concentration"])
         writer.writeheader()
         writer.writerows(components)
     return components_path, truth_path, clipped
@@ -228,9 +209,9 @@ def main():
     parser.add_argument("--concentration-max", type=float, default=1e19,
                         help="Maximum concentration in cm^-3 (default: 1e19)")
     parser.add_argument("--width", type=float,
-                        help="Gaussian line width in eV (default: hypot(kT, prior sigma_w))")
+                        default=KT,
+                        help=f"Gaussian line width in eV (default: {KT:g})")
     parser.add_argument("--tdm-csv", type=Path, default=DATA_DIR / "all_tdms_no_ipr.csv")
-    parser.add_argument("--prior", type=Path, default=DATA_DIR / "prior.json")
     parser.add_argument("--formation-energy-csv", type=Path,
                         default=DATA_DIR / "formation_energy_consts.csv",
                         help="Formation-energy constants used to filter defects")
@@ -271,8 +252,7 @@ def main():
                 or not 0 < args.concentration_min <= args.concentration_max):
             raise ValueError("Concentrations must satisfy 0 < minimum <= maximum and be finite")
         E = load_energy_grid(args.grid_csv)
-        mu, default_width, offsets = load_prior(args.prior)
-        width = default_width if args.width is None else args.width
+        width = args.width
         if not np.isfinite(width) or width <= 0:
             raise ValueError("width must be finite and positive")
         sticks = load_sticks(args.tdm_csv, local_field=L_Onsager, polarization="par_c")
@@ -289,10 +269,10 @@ def main():
                 for group in sticks
             }
         clean, noisy, components = generate_spectrum(
-            E, sticks, mu, width, offsets, args.n_defects,
+            E, sticks, width, args.n_defects,
             args.concentration_min, args.concentration_max, args.sigma, args.seed,
             formation_energies, args.formation_energy_max)
-        inputs = (args.tdm_csv, args.prior, args.grid_csv, args.formation_energy_csv)
+        inputs = (args.tdm_csv, args.grid_csv, args.formation_energy_csv)
         outputs = (args.output, args.output.with_name(args.output.stem + "_components.csv"),
                    args.output.with_name(args.output.stem + "_truth.csv"))
         if args.plot:
