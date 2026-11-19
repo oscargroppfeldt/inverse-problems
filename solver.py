@@ -62,7 +62,7 @@ def solver_FISTA(A, b, max_iter = 2000, tol=1e-8):
 
     return x_sol
 
-def nnls_pbj(c, A, S, lam, w):
+def nnls_obj(c, A, S, lam, w):
     r = A @ c - S
     return 0.5 * float(r.T @ r) + lam * float(w.T @ c)
 
@@ -77,7 +77,7 @@ def solver_FISTA_nn(A, b, lam, w=None, max_iter = 2000, tol=1e-8):
     step = 1.0/np.linalg.norm(A, 2)**2
     thr = step * lam * w
 
-    best_obj, x_sol = nnls_pbj(x, A, b, lam, w), x.copy()
+    best_obj, x_sol = nnls_obj(x, A, b, lam, w), x.copy()
 
     for _ in range(max_iter):
         z = y - step * (A.T @ (A @ y - b))
@@ -85,7 +85,7 @@ def solver_FISTA_nn(A, b, lam, w=None, max_iter = 2000, tol=1e-8):
         theta_next = ( 1 + np.sqrt(1 + 4 * theta**2) ) / 2
         y = x_new + ( (theta - 1) / theta_next ) * (x_new - x)
 
-        f = nnls_pbj(x_new, A, b, lam, w)
+        f = nnls_obj(x_new, A, b, lam, w)
         if f < best_obj:
             best_obj, x_sol = f, x_new.copy()
         if np.linalg.norm(x_new - x) < tol:
