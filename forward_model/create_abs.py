@@ -1,8 +1,11 @@
 import csv
 from collections import defaultdict
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
+
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 
 EPSILON_0 = 8.8541878128e-12      # F/m
 H_BAR = 1.054571817e-34           # J s
@@ -66,7 +69,7 @@ def integrated_cross_section(E_eV, mu2_debye2, local_field):
     return S_J / EV_TO_J * M2_TO_CM2
 
 
-def load_sticks(csv_path="all_tdms_no_ipr.csv", local_field=L_Onsager, polarization="par_c"):
+def load_sticks(csv_path=DATA_DIR / "all_tdms_no_ipr.csv", local_field=L_Onsager, polarization="par_c"):
     """Return {(key, state): Sticks}. Keys and states are strings."""
     groups = defaultdict(list)
     seen = set()

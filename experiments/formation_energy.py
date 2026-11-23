@@ -139,7 +139,7 @@ def main() -> None:
 	parser.add_argument(
 		"--constants",
 		type=Path,
-		default=Path(__file__).with_name("formation_energy_consts.csv"),
+		default=Path(__file__).resolve().parents[1] / "formation_energy_consts.csv",
 	)
 	parser.add_argument(
 		"--fermi-level",

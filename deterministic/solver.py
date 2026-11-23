@@ -1,4 +1,4 @@
-import numpy as  np
+import numpy as np
 import math as m
 
 def obj(x, A, b, lam):
@@ -63,18 +63,38 @@ def solver_FISTA(A, b, max_iter = 2000, tol=1e-8):
     return x_sol
 
 def nnls_obj(c, A, S, lam, w):
+    c, S, w = np.asarray(c).ravel(), np.asarray(S).ravel(), np.asarray(w).ravel()
     r = A @ c - S
-    return 0.5 * float(r.T @ r) + lam * float(w.T @ c)
+    return 0.5 * float(r @ r) + lam * float(w @ c)
 
 def solver_FISTA_nn(A, b, lam, w=None, max_iter = 2000, tol=1e-8):
+    """Minimize 0.5 ||A c - b||^2 + lam * w.T c subject to c >= 0.
+
+    This is the marginal MAP for the nonnegative weighted Laplace prior
+    with gamma = sigma**2 / lam when A and b are not noise-standardized.
+    Returns a column vector. Weights apply to these exact coefficient units.
+    """
+    A, b = np.asarray(A, dtype=float), np.asarray(b, dtype=float).reshape(-1, 1)
+    if A.ndim != 2 or min(A.shape) == 0 or b.shape[0] != A.shape[0]:
+        raise ValueError("A must be a nonempty matrix and b must match its rows")
+    if not np.all(np.isfinite(A)) or not np.all(np.isfinite(b)):
+        raise ValueError("A and b must be finite")
+    if not np.isfinite(lam) or lam < 0 or not np.isfinite(tol) or tol <= 0:
+        raise ValueError("lam must be nonnegative and tol must be positive")
+    if not isinstance(max_iter, (int, np.integer)) or max_iter <= 0:
+        raise ValueError("max_iter must be a positive integer")
     N = A.shape[1]
-    b = b.reshape(-1, 1)
-    w = np.ones((N, 1)) if w is None else w.reshape(-1, 1)
+    w = np.ones((N, 1)) if w is None else np.asarray(w, dtype=float).reshape(-1, 1)
+    if w.shape != (N, 1) or not np.all(np.isfinite(w)) or np.any(w <= 0):
+        raise ValueError("w must contain one finite positive weight per column")
 
     x = np.zeros((N, 1))
     y = x.copy()
     theta = 1.0
-    step = 1.0/np.linalg.norm(A, 2)**2
+    lipschitz = np.linalg.norm(A, 2)**2
+    if lipschitz == 0:
+        return x
+    step = 1.0 / lipschitz
     thr = step * lam * w
 
     best_obj, x_sol = nnls_obj(x, A, b, lam, w), x.copy()
@@ -88,8 +108,12 @@ def solver_FISTA_nn(A, b, lam, w=None, max_iter = 2000, tol=1e-8):
         f = nnls_obj(x_new, A, b, lam, w)
         if f < best_obj:
             best_obj, x_sol = f, x_new.copy()
-        if np.linalg.norm(x_new - x) < tol:
-            break
+        threshold = tol * max(1.0, np.linalg.norm(x_new))
+        if np.linalg.norm(x_new - x) < threshold:
+            # Check stationarity at x_new, not only a small accelerated step.
+            grad = A.T @ (A @ x_new - b) + lam * w
+            if np.linalg.norm(x_new - np.maximum(0, x_new - step * grad)) < threshold:
+                break
         x, theta = x_new, theta_next
 
     return x_sol
