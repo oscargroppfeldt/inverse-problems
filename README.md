@@ -26,8 +26,9 @@ The Bayesian samplers are available as Python functions and through
 `python -m bayesian.solve`. Prior-comparison
 and spectral-overlap experiments are not implemented.
 
-Run the modules from the project root using a Python environment with NumPy, SciPy and httk installed
-(Matplotlib is needed for plots):
+Run the modules from the project root using a Python environment with NumPy and SciPy installed
+(Matplotlib is needed for plots; httk only for `forward_model.compute_tdms`). Shared physical
+constants, host properties, model settings and default paths are defined in `constant.py`:
 
 ```bash
 python3 -m deterministic.solve

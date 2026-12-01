@@ -9,11 +9,11 @@ import numpy as np
 
 from .models import scale_columns
 from .sampling import gibbs_hierarchical, gibbs_laplace
-from deterministic.solve import (
+from constant import (
     BANDGAP, FORMATION_ENERGY_CSV, KT, LOCAL_FIELD, MAX_FORMATION_WEIGHT_LOG,
     MEASUREMENT_NOISE, POLARIZATION, PROJECT_DIR, TDM_CSV,
-    choose_lambda, load_problem,
 )
+from deterministic.solve import choose_lambda, load_problem
 
 
 def _positive_float(value):

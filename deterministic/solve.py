@@ -9,27 +9,13 @@ import numpy as np
 from .solver import solver_FISTA_nn
 from bayesian.models import formation_penalty_weights, scale_columns
 
-from forward_model.create_abs import KINDS, L_Onsager, broaden, load_sticks
-from forward_model.compute_tdms import BANDGAP, HOST_VBM, HOST_CBM
+from forward_model.create_abs import broaden, load_sticks
+from constant import (
+	BANDGAP, DEPTH, EXP_CSV, FORMATION_ENERGY_CSV, HOST_VBM, KINDS, KT, LINE_WIDTH,
+	LOCAL_FIELD, MAX_ENERGY_EV, MAX_FORMATION_WEIGHT_LOG, MEASUREMENT_NOISE,
+	MIN_ENERGY_EV, NM_TO_EV, POLARIZATION, TDM_CSV,
+)
 
-PROJECT_DIR = Path(__file__).resolve().parents[1]
-DATA_DIR = PROJECT_DIR / "data"
-
-DEPTH = 500e-6 * 1e2              # 500 um in cm
-NM_TO_EV = 1239.841984
-MIN_ENERGY_EV = 1.75
-MAX_ENERGY_EV = 3.15              # below the 4H-SiC gap (~3.26 eV) to exclude band-edge absorption
-CONCENTRATION_THRESHOLD = 1e10    # cm^-3
-KT = 8.617333262e-5 * 1500         # eV
-MEASUREMENT_NOISE = 0.1           # cm^-1; replace with an experimental estimate
-MAX_FORMATION_WEIGHT_LOG = 50.0   # cap the log inverse-Boltzmann penalty
-
-EXP_CSV = PROJECT_DIR / "results" / "dummy_spectra.csv"
-TDM_CSV = DATA_DIR / "all_tdms_no_ipr.csv"
-PRIOR_JSON = PROJECT_DIR / "prior.json"
-FORMATION_ENERGY_CSV = DATA_DIR / "formation_energy_consts.csv"
-LOCAL_FIELD = L_Onsager
-POLARIZATION = "par_c"
 
 # Utility to not have to look at defect-hash
 def name_defect(key):
@@ -225,7 +211,7 @@ def load_forward_model(E, tdm_csv=TDM_CSV, formation_energy_csv=FORMATION_ENERGY
 	constants = load_formation_energies(formation_energy_csv, fermi_level=BANDGAP / 2)
 	sticks = load_sticks(tdm_csv, local_field=LOCAL_FIELD, polarization=POLARIZATION)
 	constants = reorder_formation_energies_like_sticks(constants, tdm_csv)
-	columns = [broaden(E, stick, np.zeros(len(KINDS)), 0.0, KT)
+	columns = [broaden(E, stick, np.zeros(len(KINDS)), 0.0, LINE_WIDTH)
 			   for stick in (sticks[state] for state in constants)]
 	A = np.column_stack(columns)
 	formation_energies = np.array(list(constants.values()))

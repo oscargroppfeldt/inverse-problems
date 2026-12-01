@@ -35,11 +35,12 @@ from pathlib import Path
 import numpy as np
 
 from bayesian.priors import sample_laplace
-from deterministic.solve import (
+from constant import (
     BANDGAP, DEPTH, EXP_CSV, FORMATION_ENERGY_CSV, KT, LOCAL_FIELD,
     MAX_ENERGY_EV, MAX_FORMATION_WEIGHT_LOG, MEASUREMENT_NOISE, MIN_ENERGY_EV,
-    NM_TO_EV, POLARIZATION, TDM_CSV, load_experiment, load_forward_model,
+    NM_TO_EV, POLARIZATION, TDM_CSV,
 )
+from deterministic.solve import load_experiment, load_forward_model
 
 
 def load_energy_grid(path):

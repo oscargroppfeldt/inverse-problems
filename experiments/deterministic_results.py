@@ -1,9 +1,9 @@
 """Deterministic results for the report: figures, tables and raw numbers.
 
-Run from the project root (needs httk on PYTHONPATH, NumPy, SciPy, Matplotlib):
+Run from the project root (needs NumPy, SciPy, Matplotlib):
 
-    PYTHONPATH=$HOME/httk/src:. python -m experiments.deterministic_results --part reference
-    OMP_NUM_THREADS=1 PYTHONPATH=$HOME/httk/src:. \
+    python -m experiments.deterministic_results --part reference
+    OMP_NUM_THREADS=1 \
         python -m experiments.deterministic_results --part sweep --workers 16
 
 Add --replot to recompute metrics, figures and tables from the saved solutions.
@@ -38,11 +38,11 @@ import numpy as np
 from scipy.optimize import nnls
 
 from bayesian.models import scale_columns
+from constant import PROJECT_DIR
 from deterministic.solve import load_experiment, load_forward_model
 from deterministic.solver import solver_FISTA_nn
 from experiments.create_dummy_spectra import generate_spectrum, save_spectrum
 
-PROJECT_DIR = Path(__file__).resolve().parents[1]
 OUT_DIR = Path(os.environ.get("DET_OUT_DIR", PROJECT_DIR / "results" / "deterministic"))
 GRID_CSV = PROJECT_DIR / "results" / "dummy_spectra_truth.csv"  # only its energy grid is used
 

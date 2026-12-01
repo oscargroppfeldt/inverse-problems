@@ -7,21 +7,14 @@ import re
 import pathlib
 from collections import defaultdict
 
-DATA_DIR = pathlib.Path(__file__).resolve().parents[1] / "data"
+from constant import HOST_CBM, HOST_VBM, KIND_DEF_CB, KIND_DEF_DEF, KIND_VB_DEF, TDM_CSV
+
 
 BASE_RUN_DIR = "/dedur01/data/oscgr138/runs/tutorial/4H-SiC/N_defect_screen_orbitals"
 DEFECT_REGEX = "ht.task.t--orb4.*.cleanup.0.unclaimed.2.finished"
 STATE_REGEX = "ht.run.*/ht.task.any.*.cleanup.0.unclaimed.3.finished"
 RUN_REGEX = "ht.run.*"
 
-HOST_VBM = 8.0243
-HOST_CBM = 10.2465
-BANDGAP = HOST_CBM - HOST_VBM
-
-# Transition kinds (string labels; forward_model.create_abs maps them to integer codes)
-KIND_VB_DEF = "vb-def"    # valence band -> in-gap defect level
-KIND_DEF_CB = "def-cb"    # in-gap defect level -> conduction band
-KIND_DEF_DEF = "def-def"  # in-gap -> in-gap
 
 key_pattern = re.compile(r"ht\.task\.t--orb4\.(-?\d+)\.cleanup\.0\.unclaimed\.2\.finished")
 state_pattern = re.compile(r"ht\.task\.any.(c[pn]?\d(?:-s\d)?).cleanup.0.unclaimed.3.finished")
@@ -82,7 +75,7 @@ def collect_runs():
 
 
 def main():
-    with open(DATA_DIR / "all_tdms_no_ipr.csv", "w", newline="") as csv_file:
+    with open(TDM_CSV, "w", newline="") as csv_file:
         writer = csv.writer(csv_file)
         writer.writerow([
             "key", "state", "run", "spin", "kind",
