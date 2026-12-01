@@ -150,37 +150,66 @@ def estimate_noise(y):
 	return max(float(noise), np.finfo(float).eps)
 
 
-def choose_lambda(A, b, weights, noise):
-	"""Choose lambda by matching the noise-weighted residual to chi squared.
+def choose_lambda(A, b, weights, noise, tau=1.1, decades=12, per_decade=2,
+				  bisect=10, max_iter=20000, tol=1e-8):
+	"""Choose lambda with the discrepancy principle, chi^2 <= tau^2 m.
+
+	Returns the largest lambda whose fit reaches the noise level. Every
+	lambda >= lambda_max gives c = 0, so the search walks a log grid *down*
+	from lambda_max until chi^2 <= tau^2 m, then bisects in log(lambda)
+	between the last grid point above the target and the first below it.
+	tau > 1 is needed because the nonnegative fit cannot always reach
+	chi^2 = m (the true concentrations give chi^2/m ~ 1.17 at sigma = 0.1).
 
 	The internal solve is noise-standardized, but the returned lambda belongs
 	to 0.5 ||A c-b||^2 + lambda * weights.T c, hence gamma=noise**2/lambda.
 	"""
 	if not np.isfinite(noise) or noise <= 0:
 		raise ValueError("noise must be finite and positive")
+	if not np.isfinite(tau) or tau <= 0:
+		raise ValueError("tau must be finite and positive")
+	b = np.asarray(b, dtype=float).ravel()
 	b_scaled = b / noise
 	A_scaled = A / noise
-	lambda_max = np.max(np.maximum(A_scaled.T @ b_scaled, 0) / weights)
+	lambda_max = np.max(np.maximum(A_scaled.T @ b_scaled, 0) / np.ravel(weights))
 	if lambda_max == 0:
 		return 0.0, np.zeros((A.shape[1], 1)), float(b_scaled @ b_scaled)
-	lambdas = np.logspace(np.log10(lambda_max),
-						  np.log10(lambda_max * 1e6), 25)
-	target = len(b)
-	best = None
-	for lam in lambdas:
-		print(f"Trying lambda = {lam * noise**2:.6g} ...")
+	target = tau**2 * len(b)
+
+	def fit(lam):
 		result = solver_FISTA_nn(A_scaled, b_scaled, lam=lam, w=weights,
-								 max_iter=2000, tol=1e-8)
+								 max_iter=max_iter, tol=tol)
 		residual = A_scaled @ result.ravel() - b_scaled
-		chi_squared = np.sum(residual ** 2)
-		score = abs(chi_squared - target)
-		if best is None or score < best[0]:
-			best = score, lam, result, chi_squared
-	lam, result, chi_squared = best[1:]
-	if chi_squared > target + 3 * np.sqrt(2 * target):
-		warnings.warn("No tested lambda reaches the assumed noise level. Check consistency "
-		              "of the spectrum and forward model, and the lambda search range; "
-		              "returning the closest fit on the search grid.", stacklevel=2)
+		return result, float(residual @ residual)
+
+	lambdas = lambda_max * np.logspace(0, -decades, decades * per_decade + 1)
+	above = None    # smallest grid lambda so far with chi^2 > target
+	below = None    # (lam, result, chi^2), largest lambda with chi^2 <= target
+	closest = None  # smallest chi^2 seen, returned if the target is never reached
+	for lam in lambdas[1:]:  # lambdas[0] = lambda_max gives c = 0
+		print(f"Trying lambda = {lam * noise**2:.6g} ...", flush=True)
+		result, chi_squared = fit(lam)
+		if closest is None or chi_squared < closest[2]:
+			closest = lam, result, chi_squared
+		if chi_squared <= target:
+			below = lam, result, chi_squared
+			break
+		above = lam
+	if below is None:
+		warnings.warn(f"No lambda down to {lambdas[-1] * noise**2:.3g} reaches "
+		              f"chi^2 <= tau^2 m (tau = {tau:g}). Check the noise level and the "
+		              "forward model; returning the closest fit on the grid.", stacklevel=2)
+		lam, result, chi_squared = closest
+		return lam * noise**2, result, chi_squared
+	hi = above if above is not None else lambdas[0]
+	for _ in range(bisect):
+		mid = np.sqrt(below[0] * hi)
+		result, chi_squared = fit(mid)
+		if chi_squared <= target:
+			below = mid, result, chi_squared
+		else:
+			hi = mid
+	lam, result, chi_squared = below
 	return lam * noise**2, result, chi_squared
 
 

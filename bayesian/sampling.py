@@ -109,7 +109,6 @@ def gibbs_hierarchical(A, y, sigma, beta, vartheta, n_iter, transform="identity"
     return xs, thetas
 
 
-
 def gibbs_laplace(A, y, sigma, gamma, n_iter, transform="identity", gamma0=1.0, rng=None, *, weights=None, nonnegative=True):
     """Gibbs sampler for the weighted Laplace prior, written as the scale mixture
         z_i | tau_i ~ N(0, tau_i), tau_i ~ Exp(rate 1 / (2 gamma^2))   (Andrews & Mallows; Park & Casella).
