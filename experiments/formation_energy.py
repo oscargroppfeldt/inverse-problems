@@ -20,8 +20,7 @@ from statistics import mean
 from pathlib import Path
 from typing import Any
 
-VBM = 8.0243
-CBM = 10.2465
+from constant import BANDGAP, HOST_VBM
 
 
 def _load_constants(path: Path) -> tuple[dict[str, Any], float | None]:
@@ -128,7 +127,7 @@ def compute_formation_energies(
 ) -> dict[str, float]:
 	"""Evaluate every formation-energy constant at ``fermi_level``."""
 	return {
-		name: e0 + charge * (VBM + fermi_level)
+		name: e0 + charge * (HOST_VBM + fermi_level)
 		for name, value in constants.items()
 		for e0, charge in (_constant_and_charge(value),)
 	}
@@ -159,7 +158,7 @@ def main() -> None:
 		args.fermi_level if args.fermi_level is not None else module_fermi_level
 	)
 	if fermi_level is None:
-		fermi_level = (CBM - VBM) / 2
+		fermi_level = BANDGAP / 2
 	formation_energies = compute_formation_energies(constants, fermi_level)
 	values = list(formation_energies.values())
 	print(f"count: {len(values)}")

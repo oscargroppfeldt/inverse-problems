@@ -1,31 +1,18 @@
 import csv
 from collections import defaultdict
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 
-DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+from constant import (
+    DEBYE_TO_CM, EPSILON_0, EV_TO_J, H_BAR, KINDS, LOCAL_FIELD, M2_TO_CM2, MU_LIMIT,
+    POLARIZATION, REFRACTIVE_INDEX, SPEED_OF_LIGHT, TDM_CSV,
+)
 
-EPSILON_0 = 8.8541878128e-12      # F/m
-H_BAR = 1.054571817e-34           # J s
-C = 299792458.0                   # m/s
-EV_TO_J = 1.602176634e-19         # J/eV
-DEBYE_TO_CM = 3.33564e-30         # C m
-M2_TO_CM2 = 1e4
-
-DIELECTRIC_CONSTANT = 8.6
-N = 2.6473
-
-L_Lorentz = (DIELECTRIC_CONSTANT + 2) / 3
-L_Onsager = 3 * DIELECTRIC_CONSTANT / (2 * DIELECTRIC_CONSTANT + 1)
-L_Macro = 1.0
 
 # Integer codes for transition kinds; index into mu_by_kind arrays.
-KINDS = ("vb-def", "def-cb", "def-def")
 KIND_CODE = {kind: i for i, kind in enumerate(KINDS)}
 
-MU_LIMIT = 0.1 # Debye; transitions with |mu| < MU_LIMIT are ignored in the cross section.
 
 @dataclass(frozen=True)
 class Sticks:
@@ -63,13 +50,13 @@ def integrated_cross_section(E_eV, mu2_debye2, local_field):
         local_field**2
         * np.pi * (E_eV * EV_TO_J)
         * (mu2_debye2 * DEBYE_TO_CM**2)
-        / (N * EPSILON_0 * H_BAR * C)
+        / (REFRACTIVE_INDEX * EPSILON_0 * H_BAR * SPEED_OF_LIGHT)
     )
     S_J = np.where(mu2_debye2 < MU_LIMIT**2, 0.0, S_J)
     return S_J / EV_TO_J * M2_TO_CM2
 
 
-def load_sticks(csv_path=DATA_DIR / "all_tdms_no_ipr.csv", local_field=L_Onsager, polarization="par_c"):
+def load_sticks(csv_path=TDM_CSV, local_field=LOCAL_FIELD, polarization=POLARIZATION):
     """Return {(key, state): Sticks}. Keys and states are strings."""
     groups = defaultdict(list)
     seen = set()
