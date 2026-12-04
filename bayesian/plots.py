@@ -1,14 +1,42 @@
-"""Figures of the Bayesian experiment, in the style of the deterministic figures.
+"""Figures. Blue = Laplace posterior, orange = hierarchical posterior, black = truth;
+crosses = MAP (x: wl1*, +: IAS). Colours also differ in marker shape; every figure has a legend."""
 
-Two posteriors are compared throughout: blue = Laplace prior (2.13),
-orange = hierarchical prior (2.19). Black = truth. MAP estimates are crosses
-(wl1* for the Laplace prior, IAS for the hierarchical prior). Both colours
-also differ in marker shape, and every figure has a legend.
-"""
+from pathlib import Path
 
 import numpy as np
 
-from experiments.deterministic_results import _panel_label, _style
+
+def _style():
+    """Same rcParams as the deterministic figures."""
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({
+        "font.size": 8, "axes.labelsize": 8, "legend.fontsize": 7, "xtick.labelsize": 7,
+        "ytick.labelsize": 7, "axes.spines.top": False, "axes.spines.right": False,
+        "axes.grid": True, "grid.alpha": 0.25, "grid.linewidth": 0.5, "lines.linewidth": 1.2,
+        "savefig.bbox": "tight", "pdf.fonttype": 42, "mathtext.fontset": "cm",
+    })
+    return plt
+
+
+def _panel_label(ax, s):
+    ax.text(0.01, 0.98, s, transform=ax.transAxes, va="top", ha="left", fontweight="bold")
+
+
+def _finish(fig, path):
+    """Save as PDF (for the report) and PNG (for the notebook), then close."""
+    import matplotlib.pyplot as plt
+    path = Path(path).with_suffix(".pdf")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path)
+    fig.savefig(path.with_suffix(".png"), dpi=150)
+    plt.close(fig)
+
+
+def show(*paths):
+    """Display saved figures inline in Jupyter (PNG copies)."""
+    from IPython.display import Image, display
+    for p in paths:
+        display(Image(filename=str(Path(p).with_suffix(".png"))))
 
 COLOR = {"laplace": "#257de0", "hierarchical": "#f47230", "hierarchical_centred": "#f47230"}
 MARK = {"laplace": "o", "hierarchical": "s", "hierarchical_centred": "s"}
@@ -46,8 +74,7 @@ def fig_spectrum_band(path, E, S, clean, summaries, sigma):
     ax2.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), frameon=False, fontsize=6)
     _panel_label(ax1, "(a)")
     _panel_label(ax2, "(b)")
-    fig.savefig(path)
-    plt.close(fig)
+    _finish(fig, path)
 
 
 def _interval_panel(ax, xpos, truth, summaries, maps, key, floor, width=0.36):
@@ -111,12 +138,16 @@ def fig_state_intervals(path, order, n_true, c_true, summaries, maps, floor=1e10
                ncol=3, frameon=False, fontsize=6)
     _panel_label(ax1, "(a)")
     _panel_label(ax2, "(b)")
-    fig.savefig(path)
-    plt.close(fig)
+    _finish(fig, path)
 
 
-def fig_cluster_intervals(path, groups, sizes, true_sums, summaries, floor=1e10):
-    """Posterior of the cluster sums (groups of near-identical spectra)."""
+def fig_cluster_intervals(path, problem, order, c_true, summaries, floor=1e10):
+    """Posterior of the sums over clusters of near-identical spectra that contain a
+    reported state, sorted by the true sum."""
+    true_sums = c_true @ problem.cluster_matrix()
+    groups = np.unique(problem.clusters[order])
+    groups = groups[np.argsort(-true_sums[groups])]
+    sizes = np.bincount(problem.clusters)
     plt = _style()
     k = len(groups)
     fig, ax = plt.subplots(figsize=(max(5.0, 0.3 * k), 2.6))
@@ -133,8 +164,7 @@ def fig_cluster_intervals(path, groups, sizes, true_sums, summaries, floor=1e10)
     for hh, ll in zip(h, l):
         seen.setdefault(ll, hh)
     ax.legend(seen.values(), seen.keys(), loc="lower left", ncol=2, frameon=False, fontsize=6)
-    fig.savefig(path)
-    plt.close(fig)
+    _finish(fig, path)
 
 
 def fig_histograms(path, panels, pair, floor=1e10):
@@ -168,8 +198,7 @@ def fig_histograms(path, panels, pair, floor=1e10):
     ax.set_ylabel(f"{tj} (cm$^{{-3}}$)")
     ax.set_title("Joint posterior of a near-identical pair", fontsize=7)
     fig.tight_layout()
-    fig.savefig(path)
-    plt.close(fig)
+    _finish(fig, path)
 
 
 def fig_diagnostics(path, traces, acfs, rhat_all, threshold=1.01):
@@ -209,8 +238,16 @@ def fig_diagnostics(path, traces, acfs, rhat_all, threshold=1.01):
     ax.legend(frameon=False, fontsize=5)
     _panel_label(ax, "(c)")
     fig.tight_layout()
-    fig.savefig(path)
-    plt.close(fig)
+    _finish(fig, path)
+
+
+def fig_diagnostics_auto(path, run, problem, diag, threshold=1.01):
+    """fig_diagnostics for the slowest quantities of interest of one posterior."""
+    from .posterior import slowest_quantities
+    traces, acfs = slowest_quantities(run, problem, diag)
+    curves = {"rank $\\hat R$ (lecture), all $c_i$": diag["every"]["c"]["rhat_rank_lecture"],
+              "$\\hat R$ (Stan), all $c_i$": diag["every"]["c"]["rhat_stan"]}
+    fig_diagnostics(path, traces, acfs, curves, threshold)
 
 
 def fig_ias(path, J, c_ias, c_true, floor=1e10):
@@ -234,8 +271,7 @@ def fig_ias(path, J, c_ias, c_true, floor=1e10):
     ax2.set_ylabel("$\\hat c_{\\mathrm{IAS}}$ (cm$^{-3}$)")
     _panel_label(ax2, "(b)")
     fig.tight_layout()
-    fig.savefig(path)
-    plt.close(fig)
+    _finish(fig, path)
 
 
 GROUP_LABEL = {"states": "Present states", "clusters": "Cluster sums", "all": "All states"}
@@ -281,5 +317,42 @@ def fig_coverage(path, results, n_ranks):
         ax.legend(frameon=False, fontsize=6)
         _panel_label(ax, f"(b{row + 1})")
     fig.tight_layout()
-    fig.savefig(path)
-    plt.close(fig)
+    _finish(fig, path)
+
+
+def fig_histograms_auto(path, runs, problem, summaries, maps, c_true, order, n_true, floor=1e10):
+    """Picks the panels of fig_histograms: the best and worst determined present state
+    (95 % interval width under the first prior), the worst one's cluster sum, and the
+    joint posterior of the worst state and its most anti-correlated cluster partner."""
+    idx_true = order[:n_true]
+    first = next(iter(summaries))
+    s = summaries[first]["c"]
+    width = np.log10(np.maximum(s["upper"], floor) / np.maximum(s["lower"], floor))
+    sizes = np.bincount(problem.clusters)
+    best = idx_true[np.argmin(width[idx_true])]
+    multi = [i for i in idx_true if sizes[problem.clusters[i]] > 1] or list(idx_true)
+    worst = multi[int(np.argmax(width[multi]))]
+    draws = {m: run.pooled(run.x) / problem.scales for m, run in runs.items()}
+    d0 = draws[first]
+    members = [j for j in np.flatnonzero(problem.clusters == problem.clusters[worst]) if j != worst]
+    if members:
+        corr = np.nan_to_num([np.corrcoef(d0[:, worst], d0[:, j])[0, 1] for j in members], nan=np.inf)
+        partner = members[int(np.argmin(corr))]
+    else:                                                     # no partner: most anti-correlated pair
+        corr = np.nan_to_num(np.corrcoef(d0[:, idx_true].T), nan=np.inf)
+        np.fill_diagonal(corr, np.inf)
+        a, b = np.unravel_index(np.argmin(corr), corr.shape)
+        worst, partner = idx_true[a], idx_true[b]
+    rank = {int(i): r + 1 for r, i in enumerate(order)}
+    M = problem.cluster_matrix()[:, problem.clusters[worst]]
+    panels = [
+        (f"State {rank[best]} (best determined)", {m: d[:, best] for m, d in draws.items()},
+         c_true[best], {m: maps[m][best] for m in draws}),
+        (f"State {rank[worst]} (worst determined)", {m: d[:, worst] for m, d in draws.items()},
+         c_true[worst], {m: maps[m][worst] for m in draws}),
+        (f"Cluster sum of state {rank[worst]} ({int(M.sum())} states)", {m: d @ M for m, d in draws.items()},
+         c_true @ M, {m: maps[m] @ M for m in draws}),
+    ]
+    pair = (f"$c_{{{rank.get(int(worst), worst)}}}$", f"$c_{{{rank.get(int(partner), partner)}}}$",
+            {m: (d[:, worst], d[:, partner]) for m, d in draws.items()}, (c_true[worst], c_true[partner]))
+    fig_histograms(path, panels, pair, floor)

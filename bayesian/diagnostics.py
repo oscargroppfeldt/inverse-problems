@@ -1,28 +1,9 @@
-"""Convergence diagnostics: lecture versions and Stan's versions.
+"""ESS and R-hat: lecture versions and Stan's algorithms. Input: draws (chains, iterations, k).
 
-All functions take draws of shape (chains, iterations, k) for k scalar
-quantities and return arrays of length k.
-
-Lecture versions (notes, Section 4.6, Definition 4.5 and (4.19)):
-  * ess_lecture: autocorrelations estimated per chain with the chain's own mean
-    (the estimator printed in Section 4.6), averaged over chains, summed with
-    Geyer's initial positive sequence (stop at the first negative pair sum);
-    tau = 1 + 2 sum_j rho(j), ESS = (chains * N) / tau.
-  * rhat_lecture: the potential scale reduction factor (4.19) on the raw values.
-  * rhat_rank_lecture: (4.19) on split chains and rank-normalized values
-    (samplers.rank_rhat in the course code).
-
-Stan versions (Vehtari, Gelman, Simpson, Carpenter, Buerkner 2021), the
-algorithms behind CmdStan's ESS_bulk, ESS_tail and R_hat:
-  * ess_bulk: rank-normalized split chains; autocorrelation combined across
-    chains through the between-chain variance (var+), Geyer's initial
-    positive sequence made monotone, capped at N log10(N).
-  * ess_tail: min of the ESS of the indicators I(f <= q_0.05), I(f <= q_0.95).
-  * rhat_stan: max(rank-normalized split R-hat, folded rank-normalized split R-hat).
-CmdStan's own numbers are read from its summary in bayesian.nuts; these
-re-implementations are used for derived quantities (cluster sums, the
-concentrations of the non-centred model) and inside the coverage loop, and
-are checked against CmdStan on the sampled parameters.
+Lecture (notes, Section 4.6): ess_lecture (chain-averaged autocorrelation, Geyer's
+initial positive sequence), rhat_lecture (4.19), rhat_rank_lecture (split, rank-normalized).
+Stan (Vehtari et al. 2021, as in CmdStan's summary): ess_bulk, ess_tail (5 %/95 %), rhat_stan.
+Checked against ArviZ: identical bulk ESS and R-hat; tail ESS identical at 5 %/95 %.
 """
 
 import numpy as np
