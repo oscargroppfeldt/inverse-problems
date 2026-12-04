@@ -1,0 +1,51 @@
+grid: 315 points, 1534 states, 1145 clusters
+LS {"lambda": null, "chi2_per_m": 1.0664012345486087, "nnz": 741, "n_negative": 793, "n_true_present": 28, "tp": 20, "fp": 263, "rel_err_c": 2264728.0845253286, "rel_err_spec": 0.0006752547812180185, "seconds": 0.23831593710929155, "within_2": 0.0, "within_10": 0.0, "median_abs_log10": 7.62162616707496, "rel_err_c_support": 433637.4607604531, "rel_err_cluster": 1355371.9057168378, "total_ratio": 445318.6129191605}
+NNLS {"lambda": 0.0, "chi2_per_m": 1.1435253565172598, "nnz": 10, "n_negative": 0, "n_true_present": 28, "tp": 5, "fp": 2, "rel_err_c": 2.1450014075592505, "rel_err_spec": 0.00029969670667716835, "seconds": 0.1999575321096927, "within_2": 0.03571428571428571, "within_10": 0.10714285714285714, "median_abs_log10": 7.663323206884865, "rel_err_c_support": 2.1449992483563327, "rel_err_cluster": 0.5245993763546081, "total_ratio": 0.938946944988654}
+L1 {"lambda": 7.219993279892839e-20, "chi2_per_m": 1.2099412221483108, "nnz": 33, "n_negative": 0, "n_true_present": 28, "tp": 24, "fp": 7, "rel_err_c": 0.8056282313583648, "rel_err_spec": 0.0005709559715977271, "seconds": 504.06943237711675, "within_2": 0.5, "within_10": 0.7857142857142857, "median_abs_log10": 0.29806171324448677, "rel_err_c_support": 0.8051483592734315, "rel_err_cluster": 0.4428010410597982, "total_ratio": 0.6672767519656739, "dp_reached": true, "lambda_max": 1.1734762203101774e-11, "kkt": 1.1040394804872191e-08}
+wL1 {"lambda": 5.283941643094765e-19, "chi2_per_m": 1.2098604113409204, "nnz": 22, "n_negative": 0, "n_true_present": 28, "tp": 21, "fp": 0, "rel_err_c": 0.8599815287587652, "rel_err_spec": 0.0006321063155967137, "seconds": 211.09307485376485, "within_2": 0.35714285714285715, "within_10": 0.7142857142857143, "median_abs_log10": 0.524834902466861, "rel_err_c_support": 0.8599815287587592, "rel_err_cluster": 0.3174730823204769, "total_ratio": 0.991881490064259, "dp_reached": true, "lambda_max": 7.840517550301532e-14, "kkt": 2.0039697089136925e-08}
+wL1* {"lambda": 1.0000000000000002e-20, "chi2_per_m": 1.1511188383617459, "nnz": 28, "n_negative": 0, "n_true_present": 28, "tp": 26, "fp": 0, "rel_err_c": 0.6679787905152746, "rel_err_spec": 0.0003189532644490377, "seconds": 6.511946757091209, "within_2": 0.5, "within_10": 0.9285714285714286, "median_abs_log10": 0.31177319198538267, "rel_err_c_support": 0.6679787905152584, "rel_err_cluster": 0.2688996419183342, "total_ratio": 0.9995133348618112, "kkt": 5.2629420201399035e-09}
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+'created' timestamp seems very low; regarding as unix timestamp
+'modified' timestamp seems very low; regarding as unix timestamp
+wrote /dedur01/data/oscgr138/4H_N_pl/inverse-problems/results/deterministic
+
+==================================================================
+This program used the high-throughput toolkit
+  httk v1.2.0.dev262+gc106045.d (2026-11-27), (c) 2012 - 2026
+
+Credits for httk modules used in this run:
+  (httk) Rickard Armiento
+  (imported spacegroup data) Computational Crystallography Toolbox, http://cctbx.sourceforge.net/
+  (imported code from cif2cell) Torbjörn Björkman
+==================================================================
